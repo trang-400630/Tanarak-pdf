@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF & QR Studio</title><link rel="icon" type="image/x-icon" href="logo.ico">
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { margin: 0; background: #09090b; color: #f8fafc; padding: 1.5rem 1rem; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 1.2rem; }
+  header h1 { margin: 0.2rem 0; font-size: 1.6rem; color: #ffffff; }
+  .badge { background: #450a0a; color: #f87171; border: 1px solid #7f1d1d; font-size: 0.78rem; font-weight: bold; padding: 4px 12px; border-radius: 99px; }
+  .tabs { display: flex; gap: 6px; background: #18181b; border: 1px solid #27272a; padding: 5px; border-radius: 12px; margin-bottom: 1.2rem; flex-wrap: wrap; }
+  .tab { flex: 1; min-width: 130px; padding: 0.7rem 0.5rem; border: none; background: transparent; border-radius: 8px; font-weight: bold; font-size: 0.88rem; color: #a1a1aa; cursor: pointer; transition: 0.2s; }
+  .tab.active { background: #dc2626; color: #ffffff; box-shadow: 0 2px 8px rgba(220,38,38,0.4); }
+  .pane { display: none; }
+  .pane.active { display: block; }
+  .card { background: #18181b; border: 1px solid #27272a; border-radius: 14px; padding: 1.5rem; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+  .drop { border: 2px dashed #3f3f46; border-radius: 12px; padding: 2rem 1rem; text-align: center; cursor: pointer; background: #121215; transition: 0.2s; }
+  .drop.over { border-color: #dc2626; background: #2a0a0a; }
+  .btn { padding: 0.55rem 1rem; border-radius: 8px; border: 1px solid #3f3f46; background: #27272a; color: #f4f4f5; font-weight: 600; cursor: pointer; transition: 0.15s; }
+  .btn:hover:not(:disabled) { background: #3f3f46; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-p { background: #dc2626; color: #ffffff; border-color: #dc2626; }
+  .btn-p:hover:not(:disabled) { background: #b91c1c; }
+  .btn-d { color: #fca5a5; border-color: #7f1d1d; background: #450a0a; }
+  .btn-d:hover:not(:disabled) { background: #7f1d1d; }
+  .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 1rem 0; }
+  .item { background: #27272a; border: 1px solid #3f3f46; border-radius: 10px; padding: 0.75rem; cursor: grab; color: #f4f4f5; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .inp-box { display: flex; border: 1px solid #3f3f46; border-radius: 8px; overflow: hidden; flex: 1; min-width: 180px; background: #09090b; }
+  .inp-box input { border: none; padding: 0.6rem; width: 100%; outline: none; background: transparent; color: #ffffff; }
+  .inp-box span { background: #27272a; color: #a1a1aa; padding: 0.6rem 0.8rem; font-weight: bold; font-size: 0.85rem; }
+  .txt { width: 100%; padding: 0.6rem; border: 1px solid #3f3f46; border-radius: 8px; margin-bottom: 0.8rem; background: #09090b; color: #ffffff; outline: none; }
+  .txt:focus, .inp-box:focus-within { border-color: #dc2626; }
+  .stat-bar { background: #27272a; padding: 0.7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; color: #e4e4e7; }
+  .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
+  .opt { border: 2px solid #27272a; background: #121215; border-radius: 10px; padding: 0.9rem; cursor: pointer; }
+  .opt.sel { border-color: #dc2626; background: #2a0a0a; }
+  .qr-wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.5rem; }
+  @media (max-width: 650px) { .qr-wrap, .opt-grid { grid-template-columns: 1fr; } }
+  .prev { background: #121215; border: 1px dashed #3f3f46; border-radius: 12px; padding: 1rem; text-align: center; }
+  canvas { max-width: 220px; width: 100%; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.6); background: #fff; margin: 0.8rem 0; }
+</style>
+<script src="mammoth.browser.min.js"></script>
+<script src="xlsx.full.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">Developed by • Chareef</span>
+    <h1>PDF & QR Studio</h1>
+  </header>
+
+  <div class="tabs">
+    <button type="button" class="tab active" id="tb-m">📑 รวมไฟล์ PDF</button>
+    <button type="button" class="tab" id="tb-s">✂️ แยกหน้า PDF</button>
+    <button type="button" class="tab" id="tb-c">🔄 แปลงเป็น PDF</button>
+    <button type="button" class="tab" id="tb-q">📱 สร้าง QR Code</button>
+  </div>
+  <!-- แท็บ 1: รวมไฟล์ PDF -->
+  <div id="p-m" class="pane active">
+    <div class="card">
+      <div class="drop" id="m-drop">
+        <h3>ลากไฟล์ PDF มาวางที่นี่ (หรือกด Ctrl+V)</h3>
+        <div class="row" style="justify-content:center; margin-top:0.8rem;">
+          <button type="button" class="btn btn-p" id="m-pick">เลือกไฟล์ PDF</button>
+          <button type="button" class="btn" id="m-fold">เลือกทั้งโฟลเดอร์</button>
+        </div>
+        <input type="file" id="m-in" accept="application/pdf" multiple hidden>
+        <input type="file" id="m-fin" webkitdirectory directory multiple hidden>
+      </div>
+      <div id="m-ws" style="display:none;">
+        <div class="row" style="justify-content:space-between; margin-top:1rem;">
+          <small style="color:#a1a1aa;">💡 ลากการ์ดสลับลำดับได้</small>
+          <div>
+            <button type="button" class="btn btn-sm" id="s-asc">A→Z</button>
+            <button type="button" class="btn btn-sm" id="s-desc">Z→A</button>
+            <button type="button" class="btn btn-sm" id="s-rev">กลับลำดับ</button>
+            <button type="button" class="btn btn-sm btn-d" id="s-clr">ล้าง</button>
+          </div>
+        </div>
+        <div class="grid" id="m-grid"></div>
+        <div class="stat-bar">
+          ไฟล์: <strong id="st-f" style="color:#f87171;">0</strong> | หน้ารวม: <strong id="st-p" style="color:#f87171;">0</strong> | ขนาด: <strong id="st-s" style="color:#f87171;">0 KB</strong>
+        </div>
+        <div class="row">
+          <div class="inp-box"><input type="text" id="m-name" value="merged"><span>.pdf</span></div>
+          <button type="button" class="btn btn-p" id="m-go">รวมและดาวน์โหลด PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- แท็บ 2: แยกหน้า PDF -->
+  <div id="p-s" class="pane">
+    <div class="card">
+      <div class="drop" id="s-drop">
+        <h3>ลากไฟล์ PDF ที่ต้องการแยกหน้ามาวางที่นี่</h3>
+        <button type="button" class="btn btn-p" id="s-pick" style="margin-top:0.8rem;">เลือกไฟล์ PDF (1 ไฟล์)</button>
+        <input type="file" id="s-in" accept="application/pdf" hidden>
+      </div>
+      <div id="s-ws" style="display:none;">
+        <div class="row stat-bar" style="justify-content:space-between;">
+          <span>ไฟล์: <strong id="s-fname">-</strong> (<strong id="s-fpages" style="color:#f87171;">0</strong> หน้า)</span>
+          <button type="button" class="btn btn-sm" id="s-rst">เปลี่ยนไฟล์</button>
+        </div>
+        <div class="opt-grid">
+          <div class="opt sel" id="o-rng"><strong>1. ดึงเฉพาะหน้าที่ระบุ (.pdf)</strong><br><small style="color:#a1a1aa;">เช่น 1-3, 5, 8-10</small></div>
+          <div class="opt" id="o-bst"><strong>2. แยกทุกหน้าเป็นไฟล์เดี่ยว (.zip)</strong><br><small style="color:#a1a1aa;">แยกไฟล์ละ 1 หน้า</small></div>
+        </div>
+        <div id="s-rbox">
+          <small style="font-weight:bold;">ระบุเลขหน้าที่ต้องการ:</small>
+          <input type="text" class="txt" id="s-rng" placeholder="เช่น 1-3, 5, 8-10">
+        </div>
+        <div class="row">
+          <div class="inp-box"><input type="text" id="s-name" value="split"><span id="s-ext">.pdf</span></div>
+          <button type="button" class="btn btn-p" id="s-go">แยกหน้าและดาวน์โหลด</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- แท็บ 3: แปลงไฟล์เป็น PDF -->
+  <div id="p-c" class="pane">
+    <div class="card">
+      <div class="drop" id="c-drop">
+        <h3>ลากไฟล์รูปภาพ หรือไฟล์ข้อความมาวางที่นี่</h3>
+        <p style="color:#a1a1aa; font-size:0.85rem; margin:0.3rem 0 0.8rem;">รองรับ JPG, PNG, WEBP, BMP, GIF, docx, xlsx, xls, pptxและ TXT, CSV (แปลงรวมเป็น PDF ไฟล์เดียว)</p>
+        <button type="button" class="btn btn-p" id="c-pick">เลือกไฟล์ที่ต้องการแปลง</button>
+        <input type="file" id="c-in" accept="image/*,.txt,.csv,.log,.md,.docx,.xlsx,.xls,.pptx" multiple hidden>
+      </div>
+      <div id="c-ws" style="display:none;">
+        <div class="row" style="justify-content:space-between; margin-top:1rem;">
+          <small style="color:#a1a1aa;">💡 ลากการ์ดสลับลำดับหน้าก่อนแปลงได้</small>
+          <button type="button" class="btn btn-sm btn-d" id="c-clr">ล้างรายการ</button>
+        </div>
+        <div class="grid" id="c-grid"></div>
+        <div class="row" style="margin-bottom:0.8rem;">
+          <div style="flex:1;">
+            <small style="color:#a1a1aa;">ขนาดหน้ากระดาษ</small>
+            <select id="c-page" class="txt" style="margin:0;">
+              <option value="fit" selected>พอดีกับรูปภาพต้นฉบับ (แนะนำ)</option>
+              <option value="a4">กระดาษ A4 แนวตั้ง</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="inp-box"><input type="text" id="c-name" value="converted"><span>.pdf</span></div>
+          <button type="button" class="btn btn-p" id="c-go">แปลงเป็น PDF และดาวน์โหลด</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- แท็บ 4: สร้าง QR Code -->
+  <div id="p-q" class="pane">
+    <div class="card qr-wrap">
+      <div>
+        <small style="font-weight:bold;">ลิงก์ (URL) หรือข้อความ:</small>
+        <input type="text" class="txt" id="q-txt" value="https://dol.go.th">
+        <small style="font-weight:bold;">ข้อความใต้ภาพ QR (ไม่บังคับ):</small>
+        <input type="text" class="txt" id="q-cap" placeholder="เช่น สแกนเพื่อตรวจสอบข้อมูล">
+        <div class="row" style="margin-bottom:0.8rem;">
+          <div style="flex:1;"><small>สีโค้ด</small><input type="color" id="q-fg" value="#0f172a" style="width:100%; height:36px;"></div>
+          <div style="flex:1;"><small>สีพื้นหลัง</small><input type="color" id="q-bg" value="#ffffff" style="width:100%; height:36px;"></div>
+        </div>
+        <div class="row" style="margin-bottom:0.8rem;">
+          <div style="flex:1;"><small>ขนาด (px)</small><select id="q-sz" class="txt" style="margin:0;"><option value="256">256 px</option><option value="512" selected>512 px</option><option value="1024">1024 px</option></select></div>
+          <div style="flex:1;"><small>ระดับ ECC</small><select id="q-ec" class="txt" style="margin:0;"><option value="L">L (7%)</option><option value="M" selected>M (15%)</option><option value="Q">Q (25%)</option><option value="H">H (30%)</option></select></div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-sm" id="q-lbtn">แทรกโลโก้ตรงกลาง</button>
+          <button type="button" class="btn btn-sm btn-d" id="q-ldel" style="display:none;">ลบโลโก้</button>
+          <input type="file" id="q-lin" accept="image/*" hidden>
+        </div>
+      </div>
+      <div class="prev">
+        <small id="q-info">LIVE PREVIEW</small><br>
+        <canvas id="q-cv"></canvas>
+        <div class="inp-box" style="margin-bottom:0.6rem;"><input type="text" id="q-name" value="qrcode"><span>.png</span></div>
+        <div class="row" style="justify-content:center;">
+          <button type="button" class="btn btn-p btn-sm" id="q-dl">ดาวน์โหลด PNG</button>
+          <button type="button" class="btn btn-sm" id="q-cp">คัดลอกรูป</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="q-hid" style="display:none;"></div>
+<script>
+const $ = id => document.getElementById(id);
+
+function openTab(t) {
+  Array.of('m', 's', 'c', 'q').forEach(k => {
+    $('tb-' + k).classList.remove('active');
+    $('p-' + k).classList.remove('active');
+  });
+  $('tb-' + t).classList.add('active');
+  $('p-' + t).classList.add('active');
+}
+$('tb-m').onclick = () => openTab('m');
+$('tb-s').onclick = () => openTab('s');
+$('tb-c').onclick = () => openTab('c');
+$('tb-q').onclick = () => openTab('q');
+
+function loadLib(u) {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = u; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+const cdn = 'https://' + 'cdn.jsdelivr.net' + '/npm/';
+Promise.all([
+  loadLib(cdn + 'pdf-lib@1.17.1/dist/pdf-lib.min.js'),
+  loadLib(cdn + 'qrcodejs@1.0.0/qrcode.min.js'),
+  loadLib(cdn + 'jszip@3.10.1/dist/jszip.min.js')
+]).then(drawQR).catch(() => alert('กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วรีเฟรชหน้าเว็บ'));
+
+Array.of('dragenter', 'dragover', 'dragleave', 'drop').forEach(evt => {
+  window.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); }, false);
+});
+
+function setupDrop(el, onFiles) {
+  el.addEventListener('dragenter', e => { e.preventDefault(); el.classList.add('over'); });
+  el.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; el.classList.add('over'); });
+  el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('over'); });
+  el.addEventListener('drop', e => {
+    e.preventDefault(); el.classList.remove('over');
+    if (e.dataTransfer && e.dataTransfer.files.length > 0) onFiles(e.dataTransfer.files);
+  });
+}
+
+// 1. รวม PDF
+let mList = new Array(), dragIdx = null;
+$('m-pick').onclick = () => $('m-in').click();
+$('m-fold').onclick = () => $('m-fin').click();
+$('m-in').onchange = e => { addMerge(e.target.files); e.target.value = ''; };
+$('m-fin').onchange = e => { addMerge(e.target.files); e.target.value = ''; };
+setupDrop($('m-drop'), addMerge);
+window.onpaste = e => { if ($('p-m').classList.contains('active') && e.clipboardData && e.clipboardData.files.length) addMerge(e.clipboardData.files); };
+
+async function addMerge(files) {
+  if (typeof PDFLib === 'undefined') return alert('กำลังโหลดระบบ PDF กรุณารอสักครู่');
+  for (const f of Array.from(files)) {
+    if (!f.name.toLowerCase().endsWith('.pdf')) continue;
+    try {
+      const b = await f.arrayBuffer();
+      const d = await PDFLib.PDFDocument.load(b, { ignoreEncryption: true });
+      mList.push({ name: f.name, size: f.size, pages: d.getPageCount(), bytes: b });
+    } catch (e) { alert('อ่านไฟล์ ' + f.name + ' ไม่ได้'); }
+  }
+  renderMerge();
+}
+
+function renderMerge() {
+  $('m-ws').style.display = mList.length ? 'block' : 'none';
+  const g = $('m-grid'); g.innerHTML = '';
+  let tp = 0, ts = 0;
+  mList.forEach((it, i) => {
+    tp += it.pages; ts += it.size;
+    const div = document.createElement('div');
+    div.className = 'item'; div.draggable = true;
+    div.ondragstart = () => { dragIdx = i; };
+    div.ondragover = e => e.preventDefault();
+    div.ondrop = e => {
+      e.preventDefault();
+      if (dragIdx !== null && dragIdx !== i) {
+        const mv = mList.splice(dragIdx, 1).at(0);
+        mList.splice(i, 0, mv);
+        renderMerge();
+      }
+    };
+    const info = document.createElement('div');
+    info.innerHTML = '<b>#' + (i + 1) + ' ' + it.name + '</b><br><small style="color:#a1a1aa;">' + it.pages + ' หน้า • ' + (it.size / 1024).toFixed(1) + ' KB</small> ';
+    const del = document.createElement('button');
+    del.className = 'btn btn-sm btn-d'; del.textContent = 'ลบ';
+    del.onclick = () => { mList.splice(i, 1); renderMerge(); };
+    div.appendChild(info); div.appendChild(del); g.appendChild(div);
+  });
+  $('st-f').textContent = mList.length; $('st-p').textContent = tp; $('st-s').textContent = (ts / 1024).toFixed(1) + ' KB';
+}
+$('s-asc').onclick = () => { mList.sort((a, b) => a.name.localeCompare(b.name, 'th')); renderMerge(); };
+$('s-desc').onclick = () => { mList.sort((a, b) => b.name.localeCompare(a.name, 'th')); renderMerge(); };
+$('s-rev').onclick = () => { mList.reverse(); renderMerge(); };
+$('s-clr').onclick = () => { mList = new Array(); renderMerge(); };
+
+$('m-go').onclick = async () => {
+  if (mList.length < 2) return alert('เลือกไฟล์อย่างน้อย 2 ไฟล์');
+  $('m-go').disabled = true; $('m-go').textContent = 'กำลังรวม...';
+  try {
+    const out = await PDFLib.PDFDocument.create();
+    for (const it of mList) {
+      const src = await PDFLib.PDFDocument.load(it.bytes, { ignoreEncryption: true });
+      (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p));
+    }
+    dl(new Blob(Array.of(await out.save()), { type: 'application/pdf' }), ($('m-name').value.trim() || 'merged') + '.pdf');
+  } catch (e) { alert(e.message); }
+  $('m-go').disabled = false; $('m-go').textContent = 'รวมและดาวน์โหลด PDF';
+};
+
+// 2. แยกหน้า PDF
+let sDoc = null, sMode = 'range';
+$('s-pick').onclick = () => $('s-in').click();
+$('s-in').onchange = e => { if (e.target.files.length) loadSplit(e.target.files.item(0)); e.target.value = ''; };
+setupDrop($('s-drop'), files => loadSplit(files.item(0)));
+
+async function loadSplit(f) {
+  if (!f || !f.name.toLowerCase().endsWith('.pdf')) return alert('เลือกเฉพาะไฟล์ PDF');
+  const b = await f.arrayBuffer();
+  const d = await PDFLib.PDFDocument.load(b, { ignoreEncryption: true });
+  sDoc = { bytes: b, pages: d.getPageCount() };
+  $('s-fname').textContent = f.name; $('s-fpages').textContent = sDoc.pages;
+  $('s-name').value = f.name.replace(/\.pdf$/i, '') + '_split';
+  $('s-drop').style.display = 'none'; $('s-ws').style.display = 'block';
+}
+$('s-rst').onclick = () => { sDoc = null; $('s-drop').style.display = 'block'; $('s-ws').style.display = 'none'; };
+$('o-rng').onclick = () => { sMode = 'range'; $('o-rng').classList.add('sel'); $('o-bst').classList.remove('sel'); $('s-rbox').style.display = 'block'; $('s-ext').textContent = '.pdf'; };
+$('o-bst').onclick = () => { sMode = 'burst'; $('o-bst').classList.add('sel'); $('o-rng').classList.remove('sel'); $('s-rbox').style.display = 'none'; $('s-ext').textContent = '.zip'; };
+
+$('s-go').onclick = async () => {
+  if (!sDoc) return;
+  $('s-go').disabled = true; $('s-go').textContent = 'กำลังแยก...';
+  try {
+    const src = await PDFLib.PDFDocument.load(sDoc.bytes, { ignoreEncryption: true });
+    const base = $('s-name').value.trim() || 'split';
+    if (sMode === 'range') {
+      const set = new Set();
+      for (let p of $('s-rng').value.split(',')) {
+        p = p.trim(); if (!p) continue;
+        if (p.includes('-')) {
+          const a = p.split('-'), s = parseInt(a.at(0), 10), e = parseInt(a.at(1), 10);
+          if (isNaN(s) || isNaN(e) || s < 1 || e > sDoc.pages || s > e) throw new Error('ช่วงหน้าไม่ถูกต้อง');
+          for (let i = s; i <= e; i++) set.add(i - 1);
+        } else {
+          const n = parseInt(p, 10);
+          if (isNaN(n) || n < 1 || n > sDoc.pages) throw new Error('เลขหน้าไม่ถูกต้อง');
+          set.add(n - 1);
+        }
+      }
+      const idxs = Array.from(set).sort((a, b) => a - b);
+      if (!idxs.length) throw new Error('กรุณาระบุเลขหน้า');
+      const out = await PDFLib.PDFDocument.create();
+      (await out.copyPages(src, idxs)).forEach(p => out.addPage(p));
+      dl(new Blob(Array.of(await out.save()), { type: 'application/pdf' }), base + '.pdf');
+    } else {
+      const zip = new JSZip();
+      for (let i = 0; i < sDoc.pages; i++) {
+        const out = await PDFLib.PDFDocument.create();
+        out.addPage((await out.copyPages(src, Array.of(i))).at(0));
+        zip.file(base + '_page_' + (i + 1) + '.pdf', await out.save());
+      }
+      dl(await zip.generateAsync({ type: 'blob' }), base + '.zip');
+    }
+  } catch (e) { alert(e.message); }
+  $('s-go').disabled = false; $('s-go').textContent = 'แยกหน้าและดาวน์โหลด';
+};
+
+// 3. แปลงไฟล์เป็น PDF
+let cList = new Array(), cDrag = null;
+$('c-pick').onclick = () => $('c-in').click();
+$('c-in').onchange = e => { addConv(e.target.files); e.target.value = ''; };
+setupDrop($('c-drop'), addConv);
+
+function addConv(files) {
+  for (const f of Array.from(files)) {
+    const ext = f.name.split('.').pop().toLowerCase();
+    let type = '';
+    if (f.type.startsWith('image/')) type = 'img';
+    else if (Array.of('txt', 'csv', 'log', 'md').includes(ext)) type = 'txt';
+    else if (ext === 'docx') type = 'word';
+    else if (Array.of('xlsx', 'xls').includes(ext)) type = 'excel';
+    else if (ext === 'pptx') type = 'ppt';
+    else {
+      alert('ข้ามไฟล์ ' + f.name + ' (รองรับรูปภาพ, Word .docx, Excel .xlsx, PPT .pptx และ TXT)');
+      continue;
+    }
+    cList.push({ file: f, name: f.name, type: type });
+  }
+  renderConv();
+}
+
+function renderConv() {
+  $('c-ws').style.display = cList.length ? 'block' : 'none';
+  const g = $('c-grid'); g.innerHTML = '';
+  const labels = { img: '🖼️ รูปภาพ', txt: '📝 ข้อความ', word: '📘 Word', excel: '📗 Excel', ppt: '📙 PowerPoint' };
+  cList.forEach((it, i) => {
+    const div = document.createElement('div');
+    div.className = 'item'; div.draggable = true;
+    div.ondragstart = () => { cDrag = i; };
+    div.ondragover = e => e.preventDefault();
+    div.ondrop = e => {
+      e.preventDefault();
+      if (cDrag !== null && cDrag !== i) {
+        const mv = cList.splice(cDrag, 1).at(0);
+        cList.splice(i, 0, mv);
+        renderConv();
+      }
+    };
+    const info = document.createElement('div');
+    info.innerHTML = '<b>#' + (i + 1) + ' ' + it.name + '</b><br><small style="color:#a1a1aa;">' + labels[it.type] + '</small> ';
+    const del = document.createElement('button');
+    del.className = 'btn btn-sm btn-d'; del.textContent = 'ลบ';
+    del.onclick = () => { cList.splice(i, 1); renderConv(); };
+    div.appendChild(info); div.appendChild(del); g.appendChild(div);
+  });
+}
+$('c-clr').onclick = () => { cList = new Array(); renderConv(); };
+
+function fileToPngBytes(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      cv.getContext('2d').drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      cv.toBlob(b => b.arrayBuffer().then(res), 'image/png');
+    };
+    img.onerror = rej;
+    img.src = url;
+  });
+}
+
+async function textToPdfPages(outDoc, fullText, title) {
+  const lines = fullText.split(/\r?\n/);
+  const maxLinesPerPage = 38;
+  for (let start = 0; start < Math.max(1, lines.length); start += maxLinesPerPage) {
+    const chunk = lines.slice(start, start + maxLinesPerPage);
+    const cv = document.createElement('canvas');
+    cv.width = 1240; cv.height = 1754;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    
+    ctx.fillStyle = '#64748b'; ctx.font = 'bold 20px Tahoma, sans-serif';
+    ctx.fillText(title + ' (หน้า ' + (Math.floor(start / maxLinesPerPage) + 1) + ')', 70, 55);
+    ctx.fillRect(70, 68, 1100, 2);
+
+    ctx.fillStyle = '#0f172a'; ctx.font = '26px Tahoma, sans-serif';
+    let y = 115;
+    for (const line of chunk) {
+      const wrapped = line.match(/.{1,78}/g) || Array.of('');
+      for (const wLine of wrapped) {
+        ctx.fillText(wLine, 70, y);
+        y += 38;
+        if (y > 1680) break;
+      }
+    }
+    const pngBytes = await new Promise(r => cv.toBlob(b => b.arrayBuffer().then(r), 'image/png'));
+    const embImg = await outDoc.embedPng(pngBytes);
+    const p = outDoc.addPage(Array.of(595.28, 841.89));
+    p.drawImage(embImg, { x: 0, y: 0, width: 595.28, height: 841.89 });
+  }
+}
+
+$('c-go').onclick = async () => {
+  if (!cList.length) return alert('กรุณาเลือกไฟล์ก่อน');
+  $('c-go').disabled = true; $('c-go').textContent = 'กำลังแปลงไฟล์...';
+  try {
+    const out = await PDFLib.PDFDocument.create();
+    const pageMode = $('c-page').value;
+
+    for (const it of cList) {
+      if (it.type === 'img') {
+        const pngBytes = await fileToPngBytes(it.file);
+        const embImg = await out.embedPng(pngBytes);
+        if (pageMode === 'fit') {
+          const p = out.addPage(Array.of(embImg.width, embImg.height));
+          p.drawImage(embImg, { x: 0, y: 0, width: embImg.width, height: embImg.height });
+        } else {
+          const p = out.addPage(Array.of(595.28, 841.89));
+          const scale = Math.min(555 / embImg.width, 800 / embImg.height);
+          const w = embImg.width * scale, h = embImg.height * scale;
+          p.drawImage(embImg, { x: (595.28 - w) / 2, y: (841.89 - h) / 2, width: w, height: h });
+        }
+      } else if (it.type === 'txt') {
+        await textToPdfPages(out, await it.file.text(), it.name);
+      } else if (it.type === 'word') {
+        if (typeof mammoth === 'undefined') throw new Error('ไม่สามารถโหลดตัวอ่านไฟล์ Word ได้');
+        const res = await mammoth.extractRawText({ arrayBuffer: await it.file.arrayBuffer() });
+        await textToPdfPages(out, res.value || '(ไม่มีข้อความในเอกสาร)', it.name);
+      } else if (it.type === 'excel') {
+        if (typeof XLSX === 'undefined') throw new Error('ไม่สามารถโหลดตัวอ่านไฟล์ Excel ได้');
+        const wb = XLSX.read(await it.file.arrayBuffer(), { type: 'array' });
+        let allSheets = '';
+        wb.SheetNames.forEach(sName => {
+          allSheets += '=== ชีต: ' + sName + ' ===\n' + XLSX.utils.sheet_to_csv(wb.Sheets[sName]) + '\n\n';
+        });
+        await textToPdfPages(out, allSheets, it.name);
+      } else if (it.type === 'ppt') {
+        if (typeof JSZip === 'undefined') throw new Error('ไม่สามารถโหลดตัวอ่านไฟล์ PowerPoint ได้');
+        const zip = await JSZip.loadAsync(await it.file.arrayBuffer());
+        const slideFiles = Object.keys(zip.files).filter(k => k.match(/^ppt\/slides\/slide\d+\.xml$/)).sort();
+        let pptText = '';
+        for (let idx = 0; idx < slideFiles.length; idx++) {
+          const xmlStr = await zip.files[slideFiles[idx]].async('string');
+          const matches = xmlStr.match(/<a:t[^>]*>([^<]+)<\/a:t>/g) || new Array();
+          const cleanText = matches.map(m => m.replace(/<[^>]+>/g, '')).join(' ');
+          pptText += '--- สไลด์ที่ ' + (idx + 1) + ' ---\n' + cleanText + '\n\n';
+        }
+        await textToPdfPages(out, pptText || '(ไม่พบข้อความในสไลด์)', it.name);
+      }
+    }
+    dl(new Blob(Array.of(await out.save()), { type: 'application/pdf' }), ($('c-name').value.trim() || 'converted') + '.pdf');
+  } catch (e) {
+    alert('เกิดข้อผิดพลาด: ' + e.message);
+  }
+  $('c-go').disabled = false; $('c-go').textContent = 'แปลงเป็น PDF และบันทึก';
+};
+
+
+// 4. สร้าง QR Code
+let qLogo = null;
+$('q-txt').oninput = drawQR; $('q-cap').oninput = drawQR; $('q-fg').oninput = drawQR; $('q-bg').oninput = drawQR;
+$('q-sz').onchange = drawQR; $('q-ec').onchange = drawQR;
+$('q-lbtn').onclick = () => $('q-lin').click();
+$('q-lin').onchange = e => {
+  const f = e.target.files.item(0); if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const img = new Image();
+    img.onload = () => { qLogo = img; $('q-ec').value = 'H'; $('q-ldel').style.display = 'inline-block'; drawQR(); };
+    img.src = ev.target.result;
+  };
+  r.readAsDataURL(f);
+};
+$('q-ldel').onclick = () => { qLogo = null; $('q-lin').value = ''; $('q-ldel').style.display = 'none'; drawQR(); };
+
+function drawQR() {
+  if (typeof QRCode === 'undefined') return;
+  const sz = parseInt($('q-sz').value, 10), fg = $('q-fg').value, bg = $('q-bg').value, ec = $('q-ec').value, cap = $('q-cap').value.trim();
+  $('q-info').textContent = 'LIVE PREVIEW • ' + sz + 'px • ECC ' + ec;
+  const hid = $('q-hid'); hid.innerHTML = '';
+  const lvl = ec === 'L' ? QRCode.CorrectLevel.L : ec === 'Q' ? QRCode.CorrectLevel.Q : ec === 'H' ? QRCode.CorrectLevel.H : QRCode.CorrectLevel.M;
+  new QRCode(hid, { text: $('q-txt').value || ' ', width: sz, height: sz, colorDark: fg, colorLight: bg, correctLevel: lvl });
+  setTimeout(() => {
+    const sc = hid.querySelector('canvas'), si = hid.querySelector('img'), cv = $('q-cv'), pad = Math.round(sz * 0.06);
+    const ch = cap ? Math.round(sz * 0.14) : 0;
+    cv.width = sz + pad * 2; cv.height = sz + pad * 2 + ch;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, cv.width, cv.height);
+    if (sc) ctx.drawImage(sc, pad, pad, sz, sz); else if (si) ctx.drawImage(si, pad, pad, sz, sz);
+    if (qLogo) {
+      const ls = Math.round(sz * 0.22), lx = (cv.width - ls) / 2, ly = pad + (sz - ls) / 2;
+      ctx.fillStyle = bg; ctx.fillRect(lx - 5, ly - 5, ls + 10, ls + 10);
+      ctx.drawImage(qLogo, lx, ly, ls, ls);
+    }
+    if (cap) {
+      ctx.fillStyle = fg;
+      ctx.font = 'bold ' + Math.round(sz * 0.065) + 'px "Segoe UI", Tahoma, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(cap, cv.width / 2, sz + pad + (ch / 2));
+    }
+  }, 50);
+}
+$('q-dl').onclick = () => $('q-cv').toBlob(b => dl(b, ($('q-name').value.trim() || 'qrcode') + '.png'));
+$('q-cp').onclick = () => $('q-cv').toBlob(async b => {
+  try { await navigator.clipboard.write(Array.of(new ClipboardItem({ 'image/png': b }))); alert('คัดลอกรูปแล้ว'); }
+  catch (e) { alert('คัดลอกไม่ได้ กรุณากดดาวน์โหลดแทน'); }
+});
+
+function dl(blob, name) {
+  const u = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = u; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u);
+}
+</script>
+</body>
+</html>
